@@ -13,7 +13,7 @@
 <div class="card"><div class="k">Tổng số lượng</div><div class="v" id="qty">—</div><div class="muted" id="staff">— nhân viên</div></div>
 </section>
 <section class="panel"><div class="ph"><div><b>Thiết lập Target nhân viên & ngành hàng</b><div class="muted">Nhập Target cá nhân; mở chi tiết từng nhân viên để nhập Target theo ngành hàng.</div></div><span class="muted">Đơn vị: triệu đồng</span></div><div class="targetHelp">Nhập Target thực tế vào từng ô. Website tự tính % hoàn thành; bấm “Lưu báo cáo dùng chung” để chia sẻ cấu hình cho mọi thiết bị.</div><div class="scroll"><table><thead><tr><th>Nhân viên</th><th>Target cá nhân</th><th>Doanh thu QĐ</th><th>% hoàn thành</th></tr></thead><tbody id="targetRows"></tbody></table></div></section>
-<section class="panel"><div class="ph"><div><b>Tổng hợp theo ngành hàng</b><div class="muted">Cộng theo nhóm ngành cấp cha, không cộng trùng các nhóm con</div></div><span class="muted">Đơn vị: triệu đồng</span></div><div class="scroll"><table><thead><tr><th>Ngành hàng</th><th>Số lượng</th><th>Doanh thu QĐ</th><th>Tỷ trọng</th></tr></thead><tbody id="categories"></tbody></table></div></section>
+<section class="panel"><div class="ph"><div><b>Tổng hợp theo ngành hàng</b><div class="muted">Cộng theo nhóm ngành cấp cha, không cộng trùng các nhóm con</div></div><span class="muted">Đơn vị: triệu đồng</span></div><div class="scroll"><table><thead><tr><th>Ngành hàng</th><th>Số lượng</th><th>Doanh thu QĐ</th><th>Tỷ trọng</th><th>Target</th><th>% HT</th></tr></thead><tbody id="categories"></tbody></table></div></section>
 <section class="panel"><div class="ph"><div><b>Xếp hạng và chi tiết từng nhân viên</b><div class="muted">Xếp hạng theo doanh thu quy đổi · chạm dấu + để mở ngành hàng và nhóm hàng</div></div><div class="filters"><input id="search" placeholder="Tìm mã hoặc tên nhân viên"><select id="sort"><option value="rev">Doanh thu cao → thấp</option><option value="qty">Số lượng cao → thấp</option><option value="name">Tên A → Z</option></select></div></div><div class="scroll"><table><thead><tr><th>Nhân viên</th><th>Số lượng</th><th>Doanh thu QĐ</th><th>Tỷ trọng</th></tr></thead><tbody id="rows"></tbody></table></div><div class="note">Nguồn dữ liệu: ảnh báo cáo nhân viên ngày 01/01/2027. Target ngày 663 triệu đồng lấy từ mẫu dashboard tổng hợp bạn đã gửi. Chỉ tiêu Target theo từng nhân viên chưa có trong ảnh nên website không tự chia Target hoặc tạo % hoàn thành cá nhân giả định. Khi có Target cá nhân/ngành hàng, có thể bổ sung để tính % hoàn thành chi tiết.</div></section><footer>KPI THI ĐUA · TGD ĐỒNG VĂN · WEBSITE ĐỘC LẬP</footer></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
 const SUPABASE_URL='https://yhjtipongnplfunjrbbd.supabase.co';
@@ -35,7 +35,8 @@ function render(){
  const qty=people.reduce((s,p)=>s+Number(p[2]||0),0);
  $('rev').textContent=fmt(total);
  const staffTargetTotal=people.reduce((s,p)=>s+targetForStaff(p[0]),0);
- const effectiveTarget=staffTargetTotal>0?staffTargetTotal:DAILY_TARGET;
+ const configuredStaffCount=people.filter(p=>targetForStaff(p[0])>0).length;
+ const effectiveTarget=configuredStaffCount===people.length&&people.length?staffTargetTotal:DAILY_TARGET;
  $('target').textContent=fmt(effectiveTarget);
  $('attain').textContent=fmt(effectiveTarget?total/effectiveTarget*100:0)+'%';
  $('attain').className='v '+pctClass(effectiveTarget?total/effectiveTarget*100:0);
@@ -47,8 +48,10 @@ function render(){
  people.forEach(p=>(p[4]||[]).forEach(c=>{if(groups[c[0]]){groups[c[0]].qty+=Number(c[1]||0);groups[c[0]].rev+=Number(c[2]||0)}}));
  $('categories').innerHTML='';
  Object.entries(groups).sort((a,b)=>b[1].rev-a[1].rev).forEach(([name,v])=>{
+  const catTarget=people.reduce((s,p)=>s+(p[4]||[]).reduce((z,c)=>z+(c[0]===name?targetForCategory(p[0],c[0]):0),0),0);
+  const catPct=catTarget?v.rev/catTarget*100:null;
   const tr=document.createElement('tr');
-  tr.innerHTML='<td><b></b></td><td>'+fmt(v.qty)+'</td><td><b>'+fmt(v.rev)+'</b></td><td>'+fmt(total?v.rev/total*100:0)+'%</td>';
+  tr.innerHTML='<td><b></b></td><td>'+fmt(v.qty)+'</td><td><b>'+fmt(v.rev)+'</b></td><td>'+fmt(total?v.rev/total*100:0)+'%</td><td>'+fmt(catTarget)+'</td><td class="pct '+(catPct===null?'':pctClass(catPct))+'">'+(catPct===null?'—':fmt(catPct)+'%')+'</td>';
   tr.querySelector('b').textContent=name;$('categories').append(tr);
  });
  $('targetRows').innerHTML='';
